@@ -161,6 +161,7 @@ final class ScrollableWeekView: UIView {
         collection.delegate = self
         collection.dataSource = self
         collection.isScrollEnabled = isScrollEnabled
+        collection.kvkDisableScrollEdgeEffects()
         return collection
     }
     

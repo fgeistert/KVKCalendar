@@ -49,6 +49,7 @@ final class AllDayView: UIView {
         self.dataSource = dataSource
         super.init(frame: frame)
         scrollView.tag = 123
+        scrollView.kvkDisableScrollEdgeEffects()
         setUI()
     }
     
@@ -117,6 +118,14 @@ final class AllDayView: UIView {
         } else {
             addSubview(titleLabel)
         }
+        
+        if #available(iOS 26.0, *) {
+            scrollView.topEdgeEffect.isHidden = true
+            scrollView.leftEdgeEffect.isHidden = true
+            scrollView.rightEdgeEffect.isHidden = true
+            scrollView.bottomEdgeEffect.isHidden = true
+        }
+        
         addSubview(scrollView)
     }
     

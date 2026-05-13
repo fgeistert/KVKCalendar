@@ -12,6 +12,7 @@ import UIKit
 final class EventListView: UIView {
     private lazy var tableView: UITableView = {
         let table = UITableView()
+        table.kvkDisableScrollEdgeEffects()
         return table
     }()
     

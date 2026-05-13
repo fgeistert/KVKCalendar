@@ -95,9 +95,10 @@ final class MonthView: UIView {
         
         collection.showsVerticalScrollIndicator = false
         collection.showsHorizontalScrollIndicator = false
+        collection.kvkDisableScrollEdgeEffects()
         return (collection, false)
     }
-    
+
     private func scrollToDate(_ date: Date, animated: Bool) {
         if let idx = parameters.monthData.data.months.firstIndex(where: { $0.date.kvkMonth == date.kvkMonth && $0.date.kvkYear == date.kvkYear }), idx != parameters.monthData.selectedSection {
             parameters.monthData.selectedSection = idx

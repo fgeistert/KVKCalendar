@@ -90,11 +90,20 @@ extension CalendarTimer {
 }
 
 extension UIScrollView {
-    
+
    var currentPage: Int {
        Int((contentOffset.x + (0.5 * frame.width)) / frame.width) + 1
    }
-    
+
+    func kvkDisableScrollEdgeEffects() {
+        if #available(iOS 26.0, *) {
+            topEdgeEffect.isHidden = true
+            leftEdgeEffect.isHidden = true
+            rightEdgeEffect.isHidden = true
+            bottomEdgeEffect.isHidden = true
+        }
+    }
+
 }
 
 extension UIApplication {

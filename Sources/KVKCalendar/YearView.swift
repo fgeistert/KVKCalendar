@@ -58,9 +58,10 @@ final class YearView: UIView {
         collection.delegate = self
         collection.showsVerticalScrollIndicator = false
         collection.showsHorizontalScrollIndicator = false
+        collection.kvkDisableScrollEdgeEffects()
         return (collection, false)
     }
-    
+
     private func scrollToDate(date: Date, animated: Bool) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             if let idx = self.data.sections.firstIndex(where: { $0.date.kvkYear == date.kvkYear }) {

@@ -43,6 +43,7 @@ open class ListView: UIView, CalendarSettingProtocol {
         if #available(iOS 15.0, *) {
             table.sectionHeaderTopPadding = 0
         }
+        table.kvkDisableScrollEdgeEffects()
         return table
     }()
     
