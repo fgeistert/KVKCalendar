@@ -19,6 +19,8 @@ struct DragCreateState {
     var start: Int
     var end: Int
     var hasMoved = false
+    /// the finger in the timeline's coordinates, for scrolling near the edges
+    var location: CGPoint
     let preview: UIView
     let label: UILabel
 }
@@ -31,11 +33,15 @@ extension TimelineView {
     
     private var hourHeight: CGFloat { calculatedTimeY + style.timeline.heightTime }
     
+    /// the distance to the timeline's top or bottom edge where dragging starts scrolling
+    private var dragScrollEdge: CGFloat { 50 }
+    
     @objc func handleDragCreate(gesture: UILongPressGestureRecognizer) {
         let point = gesture.location(in: scrollView)
         
         switch gesture.state {
         case .began:
+            removeDragCreatePreview(animated: false)
             guard isEmptySlot(gesture.location(in: self)),
                   let (day, column) = dragColumn(pointX: point.x),
                   let minutes = minutes(atY: point.y) else {
@@ -50,33 +56,22 @@ extension TimelineView {
             let (preview, label) = makeDragPreview()
             scrollView.addSubview(preview)
             dragCreate = DragCreateState(day: day, column: column, anchor: anchor, startY: point.y,
-                                         start: anchor, end: end, preview: preview, label: label)
+                                         start: anchor, end: end, location: gesture.location(in: self),
+                                         preview: preview, label: label)
             layoutDragPreview()
             scrollView.isScrollEnabled = false
+            startDragScrolling()
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             
         case .changed:
-            guard var drag = dragCreate else { return }
-            if abs(point.y - drag.startY) > 4 {
-                drag.hasMoved = true
-            }
-            guard drag.hasMoved, let minutes = minutes(atY: point.y) else { return }
-            
-            let finger = min(max(Int((Double(minutes) / Double(dragStep)).rounded()) * dragStep, 0), minutesInDay)
-            let (start, end) = finger > drag.anchor
-                ? (drag.anchor, max(finger, drag.anchor + dragStep))
-                : (finger, drag.anchor + dragStep)
-            if start != drag.start || end != drag.end {
-                UISelectionFeedbackGenerator().selectionChanged()
-            }
-            drag.start = start
-            drag.end = end
-            dragCreate = drag
-            layoutDragPreview()
+            dragCreate?.location = gesture.location(in: self)
+            updateDragCreate(at: point)
             
         case .ended:
             guard let drag = dragCreate else { return }
             finishDragCreate()
+            // stays until the new event is deselected, e.g. when its sheet closes
+            dragCreatePreview = drag.preview
             
             var event = Event(ID: Event.idForNewEvent)
             event.title = TextEvent(timeline: style.event.textForNewEvent)
@@ -84,28 +79,99 @@ extension TimelineView {
             event.end = date(drag.day, plus: drag.end)
             let hour = drag.start / 60
             let minute = drag.start % 60
-            guard let newEvent = delegate?.willAddNewEvent(event, minute: minute, hour: hour, point: point) else { return }
+            guard let newEvent = delegate?.willAddNewEvent(event, minute: minute, hour: hour, point: point) else {
+                removeDragCreatePreview(animated: true)
+                return
+            }
             delegate?.didAddNewEvent(newEvent, minute: minute, hour: hour, point: point)
             
         case .cancelled, .failed:
+            let preview = dragCreate?.preview
             finishDragCreate()
+            preview?.removeFromSuperview()
             
         default:
             break
         }
     }
     
-    private func finishDragCreate() {
-        if let preview = dragCreate?.preview {
-            UIView.animate(withDuration: 0.25, delay: 0.3, options: [], animations: {
-                preview.alpha = 0
-            }, completion: { _ in
-                preview.removeFromSuperview()
-            })
+    func removeDragCreatePreview(animated: Bool) {
+        guard let preview = dragCreatePreview else { return }
+        dragCreatePreview = nil
+        guard animated else {
+            preview.removeFromSuperview()
+            return
         }
+        UIView.animate(withDuration: 0.2, animations: {
+            preview.alpha = 0
+        }, completion: { _ in
+            preview.removeFromSuperview()
+        })
+    }
+    
+    private func updateDragCreate(at point: CGPoint) {
+        guard var drag = dragCreate else { return }
+        if abs(point.y - drag.startY) > 4 {
+            drag.hasMoved = true
+        }
+        guard drag.hasMoved, let minutes = minutes(atY: point.y) else {
+            dragCreate = drag
+            return
+        }
+        
+        let finger = min(max(Int((Double(minutes) / Double(dragStep)).rounded()) * dragStep, 0), minutesInDay)
+        let (start, end) = finger > drag.anchor
+            ? (drag.anchor, max(finger, drag.anchor + dragStep))
+            : (finger, drag.anchor + dragStep)
+        if start != drag.start || end != drag.end {
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
+        drag.start = start
+        drag.end = end
+        dragCreate = drag
+        layoutDragPreview()
+    }
+    
+    private func finishDragCreate() {
+        dragCreateDisplayLink?.invalidate()
+        dragCreateDisplayLink = nil
         dragCreate = nil
         scrollView.isScrollEnabled = style.timeline.scrollDirections.contains(.vertical)
     }
+    
+    // MARK: - Scrolling near the edges
+    
+    private func startDragScrolling() {
+        dragCreateDisplayLink?.invalidate()
+        let link = CADisplayLink(target: self, selector: #selector(scrollWhileDragging))
+        link.add(to: .main, forMode: .common)
+        dragCreateDisplayLink = link
+    }
+    
+    @objc private func scrollWhileDragging() {
+        guard let drag = dragCreate, drag.hasMoved else { return }
+        
+        let top = scrollView.frame.minY + scrollView.adjustedContentInset.top
+        let bottom = scrollView.frame.maxY - scrollView.adjustedContentInset.bottom
+        let speed: CGFloat
+        if drag.location.y < top + dragScrollEdge {
+            speed = -min(top + dragScrollEdge - drag.location.y, dragScrollEdge) / dragScrollEdge * 10
+        } else if drag.location.y > bottom - dragScrollEdge {
+            speed = min(drag.location.y - (bottom - dragScrollEdge), dragScrollEdge) / dragScrollEdge * 10
+        } else {
+            return
+        }
+        
+        let minOffset = -scrollView.adjustedContentInset.top
+        let maxOffset = max(scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom, minOffset)
+        let offset = min(max(scrollView.contentOffset.y + speed, minOffset), maxOffset)
+        guard offset != scrollView.contentOffset.y else { return }
+        
+        scrollView.contentOffset.y = offset
+        updateDragCreate(at: convert(drag.location, to: scrollView))
+    }
+    
+    // MARK: - Helpers
     
     /// Only on the timeline itself, not on an event, the all-day row or the time labels.
     private func isEmptySlot(_ point: CGPoint) -> Bool {
@@ -168,7 +234,7 @@ extension TimelineView {
         drag.preview.frame = CGRect(x: drag.column.minX + 1, y: top,
                                     width: max(drag.column.width - 2, 0), height: max(bottom - top, 1))
         drag.label.text = "\(timeLabelFormatter.string(from: date(drag.day, plus: drag.start)))\n\(timeLabelFormatter.string(from: date(drag.day, plus: drag.end)))"
-        drag.label.frame = drag.preview.bounds.insetBy(dx: 3, dy: 2)
+        drag.label.frame = drag.preview.bounds.insetBy(dx: 4, dy: 2)
         drag.label.sizeToFit()
     }
     

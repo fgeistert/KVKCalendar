@@ -292,6 +292,10 @@ extension TimelineView {
     }
     
     func deselectEvent(_ event: Event, animated: Bool) {
+        if event.ID == Event.idForNewEvent {
+            removeDragCreatePreview(animated: animated)
+            return
+        }
         guard let eventViewGeneral = scrollView.subviews.first(where: { ($0 as? EventViewGeneral)?.event.ID == event.ID }) as? EventViewGeneral else { return }
         
         guard let eventView = eventViewGeneral as? EventView else {

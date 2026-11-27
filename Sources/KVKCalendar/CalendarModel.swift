@@ -131,7 +131,7 @@ public struct TextEvent {
 }
 
 public struct Event {
-    static let idForNewEvent = "-999"
+    public static let idForNewEvent = "-999"
     
     /// unique identifier of Event
     public var ID: String

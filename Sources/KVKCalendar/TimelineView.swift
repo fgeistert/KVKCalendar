@@ -119,6 +119,9 @@ public final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         action: #selector(handleDragCreate)
     )
     var dragCreate: DragCreateState?
+    /// the block of the last drag, kept until the new event is deselected
+    var dragCreatePreview: UIView?
+    var dragCreateDisplayLink: CADisplayLink?
     
     init(parameters: Parameters, frame: CGRect) {
         self.paramaters = parameters
