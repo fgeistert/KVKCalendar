@@ -143,14 +143,27 @@ final class AllDayView: UIView {
                 }
             }
         case .week:
-            items.enumerated().forEach { item in
-                item.element.enumerated().forEach { (event) in
-                    let x = item.offset == 0 ? 0 : event.element.xOffset
-                    let frameEvent = CGRect(origin: CGPoint(x: x, y: params.style.allDay.height * CGFloat(event.offset)),
-                                            size: CGSize(width: event.element.width - params.style.allDay.offsetWidth,
+            if params.style.allDay.isSpanningDays {
+                weekSpans().forEach { span in
+                    let first = span.days[0]
+                    let x = span.startColumn == 0 ? 0 : first.xOffset
+                    let width = span.days.reduce(0) { $0 + $1.width }
+                    let frameEvent = CGRect(origin: CGPoint(x: x, y: params.style.allDay.height * CGFloat(span.row)),
+                                            size: CGSize(width: width - params.style.allDay.offsetWidth,
                                                          height: params.style.allDay.height - params.style.allDay.offsetHeight))
-                    let eventView = createEventView(event: event.element.event, frame: frameEvent)
+                    let eventView = createEventView(event: first.event, frame: frameEvent)
                     scrollView.addSubview(eventView)
+                }
+            } else {
+                items.enumerated().forEach { item in
+                    item.element.enumerated().forEach { (event) in
+                        let x = item.offset == 0 ? 0 : event.element.xOffset
+                        let frameEvent = CGRect(origin: CGPoint(x: x, y: params.style.allDay.height * CGFloat(event.offset)),
+                                                size: CGSize(width: event.element.width - params.style.allDay.offsetWidth,
+                                                             height: params.style.allDay.height - params.style.allDay.offsetHeight))
+                        let eventView = createEventView(event: event.element.event, frame: frameEvent)
+                        scrollView.addSubview(eventView)
+                    }
                 }
             }
             
@@ -158,12 +171,54 @@ final class AllDayView: UIView {
                 linePoints.enumerated().forEach { (point) in
                     let x = point.offset == 0 ? scrollView.frame.origin.x : (point.element.x + scrollView.frame.origin.x)
                     let line = createVerticalLine(pointX: x)
-                    addSubview(line)
+                    // below the events, so a bar over several days stays whole
+                    insertSubview(line, belowSubview: scrollView)
                 }
             }
         default:
             break
         }
+    }
+    
+    /// An all-day event over consecutive day columns, drawn as one bar in `row`.
+    struct WeekSpan {
+        let startColumn: Int
+        var days: [AllDayEvent]
+        var row = 0
+        
+        var endColumn: Int { startColumn + days.count - 1 }
+    }
+    
+    /// Joins the days of an event that follow each other into one span, and gives every span the lowest
+    /// row that is free on all of its days, so a span keeps its row across the week.
+    func weekSpans() -> [WeekSpan] {
+        var spans = [WeekSpan]()
+        var openSpanByID = [String: Int]()
+        for (column, events) in items.enumerated() {
+            var nextOpen = [String: Int]()
+            for day in events {
+                if let index = openSpanByID[day.event.ID], spans[index].endColumn == column - 1 {
+                    spans[index].days.append(day)
+                    nextOpen[day.event.ID] = index
+                } else {
+                    spans.append(WeekSpan(startColumn: column, days: [day]))
+                    nextOpen[day.event.ID] = spans.count - 1
+                }
+            }
+            openSpanByID = nextOpen
+        }
+        
+        var rowsEndColumn = [Int]()
+        for index in spans.indices {
+            if let row = rowsEndColumn.firstIndex(where: { $0 < spans[index].startColumn }) {
+                spans[index].row = row
+                rowsEndColumn[row] = spans[index].endColumn
+            } else {
+                spans[index].row = rowsEndColumn.count
+                rowsEndColumn.append(spans[index].endColumn)
+            }
+        }
+        return spans
     }
     
     private func createEventView(event: Event, frame: CGRect) -> UIView {

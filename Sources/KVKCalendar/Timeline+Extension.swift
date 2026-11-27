@@ -800,7 +800,7 @@ extension TimelineView: EventDelegate {
         return TimeContainer(minute: newMinute, hour: newHour)
     }
     
-    private func moveShadowView(pointX: CGFloat) -> (frame: CGRect, date: Date?)? {
+    func moveShadowView(pointX: CGFloat) -> (frame: CGRect, date: Date?)? {
         guard paramaters.type == .week else { return nil }
         
         let lines = layer.sublayers?.filter { $0.name == "\(tagVerticalLine)" } as? [VerticalLineLayer] ?? []
@@ -836,6 +836,8 @@ extension TimelineView: CalendarSettingProtocol {
         tapGestureRecognizer.isEnabled = style.timeline.isEnabledDefaultTapGestureRecognizer
         longTapGestureRecognizer.isEnabled = style.timeline.isEnabledCreateNewEvent && style.timeline.createNewEventMethod == .longTap
         longTapGestureRecognizer.minimumPressDuration = style.timeline.minimumPressDuration
+        dragCreateGestureRecognizer.isEnabled = style.timeline.isEnabledCreateNewEvent && style.timeline.createNewEventMethod == .drag
+        dragCreateGestureRecognizer.minimumPressDuration = style.timeline.minimumPressDuration
     }
     
     func reloadFrame(_ frame: CGRect) {

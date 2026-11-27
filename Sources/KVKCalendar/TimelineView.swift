@@ -114,6 +114,12 @@ public final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         action: #selector(addNewEvent)
     )
     
+    private(set) lazy var dragCreateGestureRecognizer = UILongPressGestureRecognizer(
+        target: self,
+        action: #selector(handleDragCreate)
+    )
+    var dragCreate: DragCreateState?
+    
     init(parameters: Parameters, frame: CGRect) {
         self.paramaters = parameters
         self.timeSystem = parameters.style.timeSystem
@@ -129,6 +135,8 @@ public final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         if style.timeline.createNewEventMethod == .longTap {
             // long tap to create a new event preview
             addGestureRecognizer(longTapGestureRecognizer)
+        } else if style.timeline.createNewEventMethod == .drag {
+            addGestureRecognizer(dragCreateGestureRecognizer)
         }
         
         if style.timeline.scale != nil {

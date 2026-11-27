@@ -438,6 +438,8 @@ public struct TimelineStyle {
 
     public enum CreateNewEventMethod: Equatable {
         case tap, longTap
+        /// hold on an empty slot, then drag to set the start and end
+        case drag
         
         var isMovable: Bool {
             switch self {
@@ -615,6 +617,8 @@ public struct AllDayStyle {
     public var eventCorners: UIRectCorner = .allCorners
     public var eventCornersRadius: CGSize = CGSize(width: 5, height: 5)
     public var isHiddenStubEvent: Bool = true
+    /// `true`: in the week view, an event on consecutive days shows as one bar across them
+    public var isSpanningDays: Bool = false
 
     @available(swift, deprecated: 0.5.0)
     public enum AxisMode: Int {
@@ -643,6 +647,10 @@ public struct EventStyle {
     public var showRecurringEventInPast: Bool = false
     public var textContainerInset: UIEdgeInsets = .zero
     public var newEventStep: Int = 15
+    /// the length in minutes of the block `CreateNewEventMethod.drag` starts with
+    public var newEventDefaultDuration: Int = 60
+    public var newEventPreviewColor: UIColor = UIColor.systemBlue.withAlphaComponent(0.3)
+    public var newEventPreviewTextColor: UIColor = .label
     
     /// work only together with the `Week.viewMode = .list` property
     public var defaultWidth: CGFloat? = nil
@@ -1018,6 +1026,7 @@ extension AllDayStyle: Equatable {
         && compare(\.eventCorners)
         && compare(\.eventCornersRadius)
         && compare(\.isHiddenStubEvent)
+        && compare(\.isSpanningDays)
     }
     
 }
@@ -1109,6 +1118,9 @@ extension EventStyle: Equatable {
         && compare(\.showRecurringEventInPast)
         && compare(\.textContainerInset)
         && compare(\.newEventStep)
+        && compare(\.newEventDefaultDuration)
+        && compare(\.newEventPreviewColor)
+        && compare(\.newEventPreviewTextColor)
         && compare(\.defaultWidth)
     }
     
