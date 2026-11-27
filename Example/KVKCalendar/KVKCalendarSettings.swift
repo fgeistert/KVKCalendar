@@ -13,6 +13,7 @@ import EventKit
 protocol KVKCalendarDataModel {
     
     var events: [Event] { get set }
+    @MainActor
     var style: Style { get }
     
 }
@@ -20,13 +21,13 @@ protocol KVKCalendarDataModel {
 protocol KVKCalendarSettings {}
 
 extension KVKCalendarSettings where Self: KVKCalendarDataModel {
-    
+    @MainActor
     func handleChangingEvent(_ event: Event, start: Date?, end: Date?) -> (range: Range<Int>, events: [Event])? {
         var eventTemp = event
         guard let startTemp = start, let endTemp = end else { return nil }
         
-        let startTime = timeFormatter(date: startTemp, format: style.timeSystem.format)
-        let endTime = timeFormatter(date: endTemp, format: style.timeSystem.format)
+        let startTime = timeFormatter(date: startTemp, format: style.timeSystem.format, local: style.locale)
+        let endTime = timeFormatter(date: endTemp, format: style.timeSystem.format, local: style.locale)
         eventTemp.start = startTemp
         eventTemp.end = endTemp
         eventTemp.title = TextEvent(timeline: "\(startTime) - \(endTime)\n new time",
@@ -40,6 +41,7 @@ extension KVKCalendarSettings where Self: KVKCalendarDataModel {
         }
     }
     
+    @MainActor
     func handleSizeCell(type: CalendarType, stye: Style, view: UIView) -> CGSize? {
         guard type == .month && UIDevice.current.userInterfaceIdiom == .phone else { return nil }
         
@@ -53,14 +55,15 @@ extension KVKCalendarSettings where Self: KVKCalendarDataModel {
         }
     }
     
+    @MainActor
     func handleNewEvent(_ event: Event, date: Date?) -> Event? {
         var newEvent = event
         
         guard let start = date,
               let end = Calendar.current.date(byAdding: .minute, value: 30, to: start) else { return nil }
         
-        let startTime = timeFormatter(date: start, format: style.timeSystem.format)
-        let endTime = timeFormatter(date: end, format: style.timeSystem.format)
+        let startTime = timeFormatter(date: start, format: style.timeSystem.format, local: style.locale)
+        let endTime = timeFormatter(date: end, format: style.timeSystem.format, local: style.locale)
         newEvent.start = start
         newEvent.end = end
         newEvent.ID = "\(events.count + 1)"
@@ -70,32 +73,30 @@ extension KVKCalendarSettings where Self: KVKCalendarDataModel {
         return newEvent
     }
     
+    @MainActor
     func handleEvents(systemEvents: [EKEvent]) -> [Event] {
         // if you want to get a system events, you need to set style.systemCalendars = ["test"]
-        let mappedEvents = systemEvents.compactMap { (event) -> Event in
-            let startTime = timeFormatter(date: event.startDate, format: style.timeSystem.format)
-            let endTime = timeFormatter(date: event.endDate, format: style.timeSystem.format)
+        let mappedEvents = systemEvents.compactMap { (event) -> Event? in
+            let startTime = timeFormatter(date: event.startDate, format: style.timeSystem.format, local: style.locale)
+            let endTime = timeFormatter(date: event.endDate, format: style.timeSystem.format, local: style.locale)
             event.title = "\(startTime) - \(endTime)\n\(event.title ?? "")"
-            
             return Event(event: event)
         }
         
         return events + mappedEvents
     }
     
-    func loadEvents(dateFormat: String, completion: ([Event]) -> Void) {
-        let decoder = JSONDecoder()
-        
+    func loadEvents(withStyle style: KVKCalendar.Style, withDelay: Bool = true) async -> [Event] {
         guard let path = Bundle.main.path(forResource: "events", ofType: "json"),
               let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
-              let result = try? decoder.decode(ItemData.self, from: data) else { return }
+              let result = try? JSONDecoder().decode(ItemData.self, from: data) else { return [] }
         
         let events = result.data.compactMap({ (item) -> Event in
-            let startDate = formatter(date: item.start)
-            let endDate = formatter(date: item.end)
-            let startTime = timeFormatter(date: startDate, format: dateFormat)
-            let endTime = timeFormatter(date: endDate, format: dateFormat)
-            
+            let startDate = formatter(date: item.start, local: style.locale)
+            let endDate = formatter(date: item.end, local: style.locale)
+            let startTime = timeFormatter(date: startDate, format: style.timeSystem.format, local: style.locale)
+            let endTime = timeFormatter(date: endDate, format: style.timeSystem.format, local: style.locale)
+
             var event = Event(ID: item.id)
             event.start = startDate
             event.end = endDate
@@ -127,7 +128,14 @@ extension KVKCalendarSettings where Self: KVKCalendarDataModel {
             }
             return event
         })
-        completion(events)
+        if withDelay {
+            if #available(iOS 16.0, *) {
+                try? await Task.sleep(for: .seconds(3))
+            } else {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+            }
+        }
+        return events
     }
     
 }
@@ -135,7 +143,7 @@ extension KVKCalendarSettings where Self: KVKCalendarDataModel {
 extension KVKCalendarSettings {
     
     var defaultStringDate: String {
-        "14.11.2022"
+        "14.11.2025"
     }
     
     var defaultDate: Date {
@@ -191,6 +199,7 @@ extension KVKCalendarSettings {
         }
     }
     
+    @MainActor
     func createCalendarStyle() -> Style {
         var style = Style()
         style.timeline.isHiddenStubEvent = false
@@ -203,16 +212,18 @@ extension KVKCalendarSettings {
         style.timeline.useDefaultCorderHeader = true
         return style
     }
-    
-    func timeFormatter(date: Date, format: String) -> String {
+
+    func timeFormatter(date: Date, format: String, local: Locale) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = format
+        formatter.locale = local
         return formatter.string(from: date)
     }
     
-    func formatter(date: String) -> Date {
+    func formatter(date: String, local: Locale) -> Date {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssZ"
+        formatter.locale = local
         return formatter.date(from: date) ?? Date()
     }
     

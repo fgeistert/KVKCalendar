@@ -20,12 +20,16 @@ public class TimelineLabel: UILabel {
                 return
             }
             
+            if oldValue.minute != time.minute {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            }
             text = ":\(time.minute)"
         }
     }
     
     override init(frame: CGRect) {
         super.init(frame: frame)
+        self.adjustsFontForContentSizeCategory = true
     }
     
     required init?(coder aDecoder: NSCoder) {

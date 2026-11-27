@@ -9,7 +9,7 @@
 
 import UIKit
 
-final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
+public final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
     
     struct Parameters {
         var style: Style
@@ -36,8 +36,11 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
     }
     var eventPreview: UIView?
     var eventResizePreview: ResizeEventView?
-    var eventPreviewSize = CGSize(width: 150, height: 150)
-    var isResizableEventEnable = false
+    lazy var eventPreviewSize: CGSize = {
+        getEventPreviewSize()
+    }()
+
+    var isChangingEventEnable = false
     var forceDisableScrollToCurrentTime = false
     var potentiallyCenteredLabel: TimelineLabel?
     
@@ -60,7 +63,7 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
     private let tagBackgroundView = -50
     private(set) var tagAllDayEventView = -70
     private(set) var tagStubEvent = -80
-    private(set) var timeLabels = [TimelineLabel]()
+    public private(set) var timeLabels = [TimelineLabel]()
     private(set) var timeSystem: TimeHourSystem
     private let timerKey = "CurrentHourTimerKey"
     private(set) var events = [Event]()
@@ -77,7 +80,7 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         return view
     }()
     
-    private(set) lazy var movingMinuteLabel: TimelineLabel = {
+    public private(set) lazy var movingMinuteLabel: TimelineLabel = {
         let label = TimelineLabel()
         label.adjustsFontSizeToFitWidth = true
         label.textColor = style.timeline.movingMinutesColor
@@ -88,18 +91,28 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
     }()
     
     private(set) lazy var currentLineView: CurrentLineView = {
-        let view = CurrentLineView(parameters: .init(style: style),
+        let view = CurrentLineView(parameters: .init(style: style, type: paramaters.type),
                                    frame: CGRect(x: 0, y: 0, width: scrollView.frame.width, height: 15))
         view.tag = tagCurrentHourLine
         return view
     }()
     
-    private(set) lazy var scrollView: UIScrollView = {
+    public private(set) lazy var scrollView: UIScrollView = {
         let scroll = UIScrollView()
         scroll.delegate = self
         scroll.kvkDisableScrollEdgeEffects()
         return scroll
     }()
+    
+    private(set) lazy var tapGestureRecognizer = UITapGestureRecognizer(
+        target: self,
+        action: #selector(handleDefaultTapGesture)
+    )
+
+    private(set) lazy var longTapGestureRecognizer = UILongPressGestureRecognizer(
+        target: self,
+        action: #selector(addNewEvent)
+    )
     
     init(parameters: Parameters, frame: CGRect) {
         self.paramaters = parameters
@@ -108,11 +121,15 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         self.selectedDate = Date()
         super.init(frame: frame)
         
+        timeLabelFormatter.locale = style.locale
         addSubview(scrollView)
         setupConstraints()
         
-        let tap = UITapGestureRecognizer(target: self, action: #selector(forceDeselectEvent))
-        addGestureRecognizer(tap)
+        addGestureRecognizer(tapGestureRecognizer)
+        if style.timeline.createNewEventMethod == .longTap {
+            // long tap to create a new event preview
+            addGestureRecognizer(longTapGestureRecognizer)
+        }
         
         if style.timeline.scale != nil {
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinchZooming))
@@ -153,36 +170,27 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
     private func movingCurrentLineHour() {
         guard !isValidTimer(timerKey) && isDisplayedCurrentTime else { return }
         
-        let action = { [weak self] in
-            guard let self = self else { return }
-            
-            let nextDate = Date().kvkConvertTimeZone(TimeZone.current, to: self.style.timezone)
-            guard self.currentLineView.valueHash != nextDate.kvkMinute.hashValue,
-                  let time = self.getTimelineLabel(hour: nextDate.kvkHour) else { return }
+        func action() {
+            let nextDate = Date().kvkConvertTimeZone(TimeZone.current, to: style.timezone)
+            guard currentLineView.valueHash != nextDate.kvkMinute.hashValue,
+                  let time = getTimelineLabel(hour: nextDate.kvkHour) else { return }
             
             var pointY = time.frame.origin.y
-            if !self.subviews.filter({ $0.tag == self.tagAllDayEventView }).isEmpty, self.style.allDay.isPinned {
-                pointY -= self.style.allDay.height
+            if !subviews.filter({ $0.tag == tagAllDayEventView }).isEmpty && style.allDay.isPinned {
+                pointY -= style.allDay.height
             }
             
-            pointY = self.calculatePointYByMinute(nextDate.kvkMinute, time: time)
-            
-            self.currentLineView.frame.origin.y = pointY - (self.currentLineView.frame.height * 0.5)
-            self.currentLineView.valueHash = nextDate.kvkMinute.hashValue
-            self.currentLineView.date = nextDate
-            
-            if self.isDisplayedTimes {
-                if let timeNext = self.getTimelineLabel(hour: nextDate.kvkHour + 1) {
-                    timeNext.isHidden = self.currentLineView.frame.intersects(timeNext.frame)
-                }
-                time.isHidden = time.frame.intersects(self.currentLineView.frame)
-            }
+            pointY = calculatePointYByMinute(nextDate.kvkMinute, time: time)
+            currentLineView.frame.origin.y = pointY - (currentLineView.frame.height * 0.5)
+            currentLineView.valueHash = nextDate.kvkMinute.hashValue
+            currentLineView.date = nextDate
+            checkVisibleTimeIfNeeded(date: nextDate, time: time)
         }
         
         startTimer(timerKey, repeats: true, addToRunLoop: true, action: action)
     }
     
-    private func showCurrentLineHour() {
+    private func showCurrentLineHour(widthPage: CGFloat, offset: CGFloat?) {
         currentLineView.isHidden = !isDisplayedCurrentTime
         let date = Date().kvkConvertTimeZone(TimeZone.current, to: style.timezone)
         guard style.timeline.showLineHourMode.showForDates(dates),
@@ -190,16 +198,26 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
             stopTimer(timerKey)
             return
         }
-
+        
+        currentLineView.date = selectedDate
         currentLineView.reloadFrame(calculatedCurrentLineViewFrame)
         currentLineView.updateStyle(style, force: true)
         currentLineView.setOffsetForTime(timeLabels.first?.frame.origin.x ?? 0)
+        currentLineView.setLineWidth(
+            widthPage,
+            offset: offset
+        )
         let pointY = calculatePointYByMinute(date.kvkMinute, time: time)
         currentLineView.frame.origin.y = pointY - (currentLineView.frame.height * 0.5)
         scrollView.addSubview(currentLineView)
         movingCurrentLineHour()
-        
-        if isDisplayedTimes {
+        checkVisibleTimeIfNeeded(date: date, time: time)
+    }
+    
+    private func checkVisibleTimeIfNeeded(date: Date, time: TimelineLabel) {
+        if style.timeline.isHiddenTimeIfCurrentCrossed
+            && isDisplayedTimes
+            && style.timeline.currentLineHourStyle.style.lineHourStyle == .withTime {
             if let timeNext = getTimelineLabel(hour: date.kvkHour + 1) {
                 timeNext.isHidden = currentLineView.frame.intersects(timeNext.frame)
             }
@@ -282,7 +300,7 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
     }
     
     func create(dates: [Date], events: [Event], recurringEvents: [Event], selectedDate: Date) {
-        isResizableEventEnable = false
+        isChangingEventEnable = false
         delegate?.didDisplayEvents(events, dates: dates)
         
         self.dates = dates
@@ -320,7 +338,7 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         }
         
         // add time label to timeline
-        let labels = createTimesLabel(start: startHour)
+        let labels = createTimesLabel(start: startHour, end: style.timeline.endHour)
         timeLabels = labels.times
         // add separator line
         let horizontalLines = createHorizontalLines(times: timeLabels)
@@ -335,18 +353,24 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
         var allDayEvents = [AllDayView.PrepareEvents]()
         var topStackViews = [StubStackView]()
         var allHeightEvents = [CGFloat]()
+        var pointXForToday: CGFloat?
         
         // horror 👹
         dates.enumerated().forEach { (idx, date) in
             let pointX: CGFloat
             if idx == 0 {
                 pointX = leftOffset
+                let verticalLine = createVerticalLine(pointX: pointX, date: date)
+                verticalLine.isHidden = paramaters.type == .day && style.timeline.isHiddenTimeVerticalSeparateLine
+                layer.addSublayer(verticalLine)
             } else {
                 pointX = CGFloat(idx) * widthPage + leftOffset
+                let verticalLine = createVerticalLine(pointX: pointX, date: date)
+                layer.addSublayer(verticalLine)
             }
-            
-            let verticalLine = createVerticalLine(pointX: pointX, date: date)
-            layer.addSublayer(verticalLine)
+            if date.kvkIsEqual(Date()) {
+                pointXForToday = pointX
+            }
             
             let eventsByDate = filteredEvents
                 .filter {
@@ -487,8 +511,11 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
             }
             scrollView.contentSize = CGSize(width: frame.width, height: allHeight)
         } else {
-            let heightAllTimes = timeLabels.reduce(0, { $0 + ($1.frame.height + calculatedTimeY) }) - calculatedTimeY
-            scrollView.contentSize = CGSize(width: frame.width, height: heightAllTimes)
+            // bottom offset is 40
+            scrollView.contentSize = CGSize(
+                width: frame.width,
+                height: (timeLabels.last?.frame.origin.y ?? 0) + 40
+            )
         }
         
         if !forceDisableScrollToCurrentTime {
@@ -499,7 +526,7 @@ final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
             }
         }
         
-        showCurrentLineHour()
+        showCurrentLineHour(widthPage: widthPage, offset: pointXForToday)
         addStubForInvisibleEvents()
     }
 }

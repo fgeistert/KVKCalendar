@@ -15,33 +15,29 @@ enum Platform: Int {
     static var currentDevice: Platform {
         switch UIDevice.current.userInterfaceIdiom {
         case .phone:
-            return .phone
+            .phone
         case .pad:
-            return .pad
+            .pad
         case .mac:
-            return .mac
+            .mac
         default:
-            return .none
+            .none
         }
     }
     
+    @MainActor
     static var currentInterface: Platform {
         switch currentDevice {
         case .pad:
-            if let vc = UIApplication.shared.windows.first(where: { $0.isKeyWindow })?.rootViewController {
-                if vc.view.bounds.width < 600 {
-                    return .phone
-                } else {
-                    return .pad
-                }
+            if let size = UIApplication.shared.windowScene?.windows.first(where: { $0.isKeyWindow })?.frame.size, size.width < 600 {
+                return .phone
             } else {
-                return .pad
+                return currentDevice
             }
         default:
             return currentDevice
         }
     }
-        
 }
 
 private enum AssociatedKeys {
@@ -108,25 +104,23 @@ extension UIScrollView {
 
 extension UIApplication {
     
-    var orientation: UIInterfaceOrientation {
-        if #available(iOS 13.0, *) {
-            return UIApplication.shared.windows.first?.windowScene?.interfaceOrientation ?? .unknown
-        } else {
-            let value = UIDevice.current.orientation
-            return UIInterfaceOrientation(rawValue: value.rawValue) ?? .unknown
-        }
+    @MainActor
+    var windowScene: UIWindowScene? {
+        connectedScenes
+            .filter { $0.activationState == .foregroundActive }
+            .compactMap { $0 as? UIWindowScene }
+            .first
     }
     
+    @MainActor
+    var orientation: UIInterfaceOrientation {
+        windowScene?.interfaceOrientation ?? .unknown
+    }
+    
+    @MainActor
     var isAvailableBottomHomeIndicator: Bool {
         if #available(iOS 15.0, *) {
-            if let keyWindow = UIApplication.shared.connectedScenes
-                .filter({$0.activationState == .foregroundActive})
-                .compactMap({ $0 as? UIWindowScene })
-                .first?.windows
-                .filter({ $0.isKeyWindow }).first
-            {
-                return keyWindow.safeAreaInsets.bottom > 0
-            } else if let keyWindow = UIApplication.shared.windows.first(where: { $0.isKeyWindow }) {
+            if let keyWindow = windowScene?.windows.filter({ $0.isKeyWindow }).first {
                 return keyWindow.safeAreaInsets.bottom > 0
             } else {
                 return false
@@ -305,7 +299,7 @@ extension UIRectCorner {
     
 }
 
-public protocol KVKCellIdentifierProxy: AnyObject {
+protocol KVKCellIdentifierProxy: AnyObject {
     
     static var kvkIdentifier: String { get }
     
@@ -321,33 +315,13 @@ extension UIView: KVKCellIdentifierProxy {
 
 public protocol KVKDequeueProxyProtocol: AnyObject {}
 
-//public extension KVKDequeueProxyProtocol {
-//
-//    func kvkDequeueCell<T, U: KVKCellIdentifierProxy>(type: CalendarType,
-//                                                      view: T,
-//                                                      id: String = U.kvkIdentifier,
-//                                                      indexPath: IndexPath? = nil,
-//                                                      configure: (U) -> Void) -> U? {
-//        switch type {
-//
-//        case .month:
-//            if let cell = (view as? UITableView)?.kvkDequeueCell(id: id,
-//                                                                 indexPath: indexPath,
-//                                                                 configure: configure) {
-//                return cell
-//            } else {
-//                return nil
-//            }
-//        default:
-//            return nil
-//        }
-//    }
-//
-//}
-
 public extension KVKDequeueProxyProtocol where Self: UITableView {
     
-    func kvkDequeueCell<T: UITableViewCell>(id: String = T.kvkIdentifier, indexPath: IndexPath? = nil, configure: (T) -> Void) -> T {
+    func kvkDequeueCell<T: UITableViewCell>(
+        id: String = T.kvkIdentifier,
+        indexPath: IndexPath? = nil,
+        configure: (T) -> Void
+    ) -> T {
         kvkRegister(T.self)
         
         let cell: T
@@ -381,7 +355,11 @@ public extension KVKDequeueProxyProtocol where Self: UITableView {
 
 public extension KVKDequeueProxyProtocol where Self: UICollectionView {
     
-    func kvkDequeueCell<T: UICollectionViewCell>(id: String = T.kvkIdentifier, indexPath: IndexPath, configure: (T) -> Void) -> T {
+    func kvkDequeueCell<T: UICollectionViewCell>(
+        id: String = T.kvkIdentifier,
+        indexPath: IndexPath,
+        configure: (T) -> Void
+    ) -> T {
         kvkRegister(T.self, id: id)
         
         let cell: T
@@ -413,25 +391,5 @@ public extension KVKDequeueProxyProtocol where Self: UICollectionView {
 
 extension UITableView: KVKDequeueProxyProtocol {}
 extension UICollectionView: KVKDequeueProxyProtocol {}
-
-@available(iOS 13.4, *)
-extension UIView: UIPointerInteractionDelegate {
-    
-    func addPointInteraction() {
-        let interaction = UIPointerInteraction(delegate: self)
-        addInteraction(interaction)
-    }
-    
-    public func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
-        var pointerStyle: UIPointerStyle?
-        
-        if let interactionView = interaction.view {
-            let targetedPreview = UITargetedPreview(view: interactionView)
-            pointerStyle = UIPointerStyle(effect: .highlight(targetedPreview))
-        }
-        return pointerStyle
-    }
-    
-}
 
 #endif

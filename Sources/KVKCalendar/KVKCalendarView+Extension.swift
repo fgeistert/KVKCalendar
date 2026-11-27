@@ -27,7 +27,6 @@ extension KVKCalendarView {
     }
     
     public func reloadData() {
-        
         func reload(systemEvents: [EKEvent] = []) {
             let events = dataSource?.eventsForCalendar(systemEvents: systemEvents) ?? []
             
@@ -189,16 +188,15 @@ extension KVKCalendarView {
         case .authorized:
             completion(true)
         default:
-            //           temporary disabled
-            //            if #available(iOS 17.0, *) {
-            //                store.requestFullAccessToEvents { (access, error) in
-            //                    proxyCompletion(access: access, status: status, error: error)
-            //                }
-            //            } else {
-            store.requestAccess(to: .event) { (access, error) in
-                proxyCompletion(access: access, status: status, error: error)
+            if #available(iOS 17.0, *) {
+                store.requestFullAccessToEvents { (access, error) in
+                    proxyCompletion(access: access, status: status, error: error)
+                }
+            } else {
+                store.requestAccess(to: .event) { (access, error) in
+                    proxyCompletion(access: access, status: status, error: error)
+                }
             }
-            //            }
         }
     }
     
@@ -233,8 +231,8 @@ extension KVKCalendarView {
         
         let top = view.topAnchor.constraint(equalTo: topAnchor)
         let bottom = view.bottomAnchor.constraint(equalTo: bottomAnchor)
-        let left = view.leftAnchor.constraint(equalTo: leftAnchor)
-        let right = view.rightAnchor.constraint(equalTo: rightAnchor)
+        let left = view.leadingAnchor.constraint(equalTo: leadingAnchor)
+        let right = view.trailingAnchor.constraint(equalTo: trailingAnchor)
         NSLayoutConstraint.activate([top, bottom, left, right])
     }
 }
@@ -331,6 +329,11 @@ extension KVKCalendarView: DisplayDelegate {
         delegate?.didSelectMore(date, frame: frame)
     }
     
+    public func willAddNewEvent(_ event: Event, _ date: Date?) -> Event? {
+        guard let delegate else { return event }
+        return delegate.willAddNewEvent(event, date)
+    }
+
     public func didAddNewEvent(_ event: Event, _ date: Date?) {
         delegate?.didAddNewEvent(event, date)
     }

@@ -9,7 +9,7 @@
 
 import UIKit
 
-final class DayView: UIView {
+public final class DayView: UIView {
     
     private var parameters: Parameters
     private let tagEventViewer = -10
@@ -23,15 +23,19 @@ final class DayView: UIView {
     weak var delegate: DisplayDelegate?
     weak var dataSource: DisplayDataSource?
     
-    var scrollableWeekView = ScrollableWeekView(parameters: .init(frame: .zero,
-                                                                  weeks: [],
-                                                                  date: Date(),
-                                                                  type: .day,
-                                                                  style: Style()))
+    var scrollableWeekView = ScrollableWeekView(
+        parameters: .init(
+            frame: .zero,
+            weeks: [],
+            date: Date(),
+            type: .day
+        )
+    )
     
-    var timelinePage = TimelinePageView(maxLimit: 0, pages: [], frame: .zero)
+    public var timelinePage = TimelinePageView(maxLimit: 0, pages: [], frame: .zero)
     
     private var topBackgroundView = UIView()
+    @MainActor
     private var isAvailableEventViewer: Bool {
         Platform.currentInterface != .phone
     }
@@ -57,6 +61,7 @@ final class DayView: UIView {
     }
     
     func reloadData(_ events: [Event]) {
+        scrollableWeekView.reloadCustomCornerHeaderViewIfNeeded()
         parameters.data.recurringEvents = events.filter { $0.recurringType != .none }
         parameters.data.events = parameters.data.filterEvents(events, date: parameters.data.date)
         timelinePage.timelineView?.create(dates: [parameters.data.date],
@@ -129,6 +134,17 @@ extension DayView: TimelineDelegate {
         delegate?.didChangeEvent(event, start: startDate, end: endDate)
     }
     
+    func willAddNewEvent(_ event: Event, minute: Int, hour: Int, point: CGPoint) -> Event? {
+        var components = DateComponents()
+        components.year = parameters.data.date.kvkYear
+        components.month = parameters.data.date.kvkMonth
+        components.day = parameters.data.date.kvkDay
+        components.hour = hour
+        components.minute = minute
+        let date = style.calendar.date(from: components)
+        return delegate?.willAddNewEvent(event, date)
+    }
+    
     func didAddNewEvent(_ event: Event, minute: Int, hour: Int, point: CGPoint) {
         var components = DateComponents()
         components.year = parameters.data.date.kvkYear
@@ -158,7 +174,6 @@ extension DayView: TimelineDelegate {
         endComponents.hour = hour + hourOffset
         endComponents.minute = minute + minuteOffset
         let endDate = style.calendar.date(from: endComponents)
-        
         delegate?.didChangeEvent(event, start: startDate, end: endDate)
     }
     
@@ -190,6 +205,8 @@ extension DayView: CalendarSettingProtocol {
         } else {
             timelineFrame.size.height = frame.height
         }
+        
+        timelineFrame.size.height -= style.timeline.offsetTop
         
         if isAvailableEventViewer {
             if let defaultWidth = style.timeline.widthEventViewer {
@@ -316,6 +333,8 @@ extension DayView: CalendarSettingProtocol {
             timelineFrame.size.height -= scrollableWeekView.frame.height
         }
         
+        timelineFrame.origin.y += style.timeline.offsetTop
+        
         if isAvailableEventViewer {
             if UIApplication.shared.orientation.isPortrait {
                 timelineFrame.size.width = UIScreen.main.bounds.width * 0.5
@@ -340,13 +359,20 @@ extension DayView: CalendarSettingProtocol {
         } else {
             heightView = style.headerScroll.heightHeaderWeek + style.headerScroll.heightSubviewHeader
         }
-        let view = ScrollableWeekView(parameters: .init(frame: CGRect(x: 0, y: 0,
-                                                                      width: frame.width,
-                                                                      height: heightView),
-                                                        weeks: parameters.data.daysBySection,
-                                                        date: parameters.data.date,
-                                                        type: .day,
-                                                        style: style))
+        let view = ScrollableWeekView(
+            parameters: .init(
+                frame: CGRect(
+                    x: 0,
+                    y: 0,
+                    width: frame.width,
+                    height: heightView
+                ),
+                weeks: parameters.data.daysBySection,
+                date: parameters.data.date,
+                type: .day,
+                style: style
+            )
+        )
         view.dataSource = dataSource
         view.didSelectDate = { [weak self] (date, type) in
             guard let self = self else { return }

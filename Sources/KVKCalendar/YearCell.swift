@@ -19,6 +19,7 @@ final class YearCell: UICollectionViewCell {
         return label
     }()
     
+    @MainActor
     private var topHeight: CGFloat {
         switch Platform.currentInterface {
         case .phone:
@@ -199,6 +200,24 @@ final class YearCell: UICollectionViewCell {
         label.backgroundColor = style.year.colorBackgroundCurrentDate
         label.layer.cornerRadius = label.frame.height / 2
         label.clipsToBounds = true
+    }
+}
+
+@available(iOS 13.4, *)
+extension YearCell: UIPointerInteractionDelegate {
+    func addPointInteraction() {
+        let interaction = UIPointerInteraction(delegate: self)
+        addInteraction(interaction)
+    }
+    
+    public func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        var pointerStyle: UIPointerStyle?
+        
+        if let interactionView = interaction.view {
+            let targetedPreview = UITargetedPreview(view: interactionView)
+            pointerStyle = UIPointerStyle(effect: .highlight(targetedPreview))
+        }
+        return pointerStyle
     }
 }
 

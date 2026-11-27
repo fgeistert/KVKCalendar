@@ -1,8 +1,4 @@
-<img src="Screenshots/iphone_day.png" width="140" height="300" align="top"> &nbsp; <img src="Screenshots/ipad_month2.png" width="430" height="280" align="top">
-
-[![CI Status](https://img.shields.io/travis/kvyatkovskys/KVKCalendar.svg?style=flat)](https://travis-ci.org/kvyatkovskys/KVKCalendar)
 [![Version](https://img.shields.io/cocoapods/v/KVKCalendar.svg?style=flat)](https://cocoapods.org/pods/KVKCalendar)
-[![Carthage](https://img.shields.io/badge/Carthage-compatible-4BC51D.svg?style=fla)](https://github.com/Carthage/Carthage/)
 [![SwiftPM compatible](https://img.shields.io/badge/SwiftPM-compatible-orange.svg)](https://swiftpackageindex.com/kvyatkovskys/KVKCalendar)
 [![Platform](https://img.shields.io/cocoapods/p/KVKCalendar.svg?style=flat)](https://cocoapods.org/pods/KVKCalendar)
 [![License](https://img.shields.io/cocoapods/l/KVKCalendar.svg?style=flat)](https://cocoapods.org/pods/KVKCalendar)
@@ -25,6 +21,10 @@
 - [x] UIMenu supports in event view (iOS and Mac Catalyst 14.0+)
 - [x] [Ability to configure the frame for viewing events](https://github.com/kvyatkovskys/KVKCalendar/pull/198)
 
+
+<img src="Screenshots/iphone_day.png" width="350" height="650">
+
+
 ## Need Help?
 
 If you have a **question** about how to use KVKCalendar in your application, ask it on StackOverflow using the [KVKCalendar](https://stackoverflow.com/questions/tagged/kvkcalendar) tag.
@@ -38,7 +38,7 @@ Please, use [Issues](https://github.com/kvyatkovskys/KVKCalendar/issues) only fo
 
 ## Installation
 
-**KVKCalendar** is available through [CocoaPods](https://cocoapods.org) or [Carthage](https://github.com/Carthage/Carthage) or [Swift Package Manager](https://swift.org/package-manager/).
+**KVKCalendar** is available through [CocoaPods](https://cocoapods.org) or [Swift Package Manager](https://swift.org/package-manager/).
 
 ### CocoaPods
 ~~~bash
@@ -47,18 +47,11 @@ pod 'KVKCalendar'
 
 [Adding Pods to an Xcode project](https://guides.cocoapods.org/using/using-cocoapods.html)
 
-### Carthage
-~~~bash
-github "kvyatkovskys/KVKCalendar"
-~~~
-
-[Adding Frameworks to an Xcode project](https://github.com/Carthage/Carthage#quick-start)
-
 ### Swift Package Manager (Xcode 12 or higher)
 
 1. In Xcode navigate to **File** → **Swift Packages** → **Add Package Dependency...**
 2. Select a project
-3. Paste the repository URL (`https://github.com/kvyatkovskys/KVKCalendar.git`) and click **Next**.
+3. Paste the repository URL (`https://github.com/kvyatkovskys/KVKCalendar`) and click **Next**.
 4. For **Rules**, select **Version (Up to Next Major)** and click **Next**.
 5. Click **Finish**.
 
@@ -72,15 +65,23 @@ Create a subclass view `CalendarView` and implement `CalendarDataSource` protoco
 ```swift
 import KVKCalendar
 
-class ViewController: UIViewController {
+final class KVKCalendarVC: UIViewController {
     var events = [Event]()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         
-        let calendar = CalendarView(frame: frame)
+        let calendar = CalendarView()
         calendar.dataSource = self
         view.addSubview(calendar)
+        
+        calendar.translatesAutoresizingMaskIntoConstraints = false
+        let top = calendar.topAnchor.constraint(equalTo: view.topAnchor)
+        let leading = calendar.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        let trailing = calendar.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        let bottom = calendar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        NSLayoutConstraint.activate([top, leading, trailing, bottom])
+        calendarView.layoutIfNeeded()
         
         createEvents { (events) in
             self.events = events
@@ -88,14 +89,12 @@ class ViewController: UIViewController {
         }
     }
     
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        // to track changing frame when an user rotates device
-        calendarView.reloadFrame(view.frame)
+    override func viewDidLayoutSubviews() {
+        calendarView.layoutIfNeeded()
     }
 }
 
-extension ViewController {
+extension KVKCalendarVC {
     func createEvents(completion: ([Event]) -> Void) {
         let models = // Get events from storage / API
         
@@ -120,7 +119,7 @@ extension ViewController {
     }
 }
 
-extension ViewController: CalendarDataSource {
+extension KVKCalendarVC: CalendarDataSource {
     func eventsForCalendar(systemEvents: [EKEvent]) -> [Event] {
         // if you want to get events from iOS calendars
         // set calendar names to style.systemCalendars = ["Test"]
@@ -182,74 +181,24 @@ func dequeueCell<T>(parameter: CellParameter, type: CalendarType, view: T, index
 
 ## Usage for SwiftUI
 
-Add a new `SwiftUI` file and import `KVKCalendar`.
-Create a struct `CalendarViewDisplayable` and declare the protocol `UIViewRepresentable` for connection `UIKit` with `SwiftUI`.
+- Create a struct `KVKCalendarWrapper` and declare the protocol `UIViewControllerRepresentable`
+- Use the created calendar controller
 
 ```swift
 import SwiftUI
-import KVKCalendar
 
-struct CalendarViewDisplayable: UIViewRepresentable {
-
-    @Binding var events: [Event]
-    var selectDate = Date()
-    var style = Style()
-    
-    private var calendar = KVKalendarView(frame: .zero)
-        
-    func makeUIView(context: UIViewRepresentableContext<CalendarViewDisplayable>) -> KVKCalendarView {
-        calendar.dataSource = context.coordinator
-        calendar.delegate = context.coordinator
-        return calendar
+private struct KVKCalendarWrapper: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> some UIViewController {
+        KVKCalendarVC()
     }
     
-    func updateUIView(_ uiView: KVKCalendarView, context: UIViewRepresentableContext<CalendarViewDisplayable>) {
-        context.coordinator.events = events
-    }
-    
-    func makeCoordinator() -> CalendarDisplayView.Coordinator {
-        Coordinator(self)
-    }
-    
-    public init(events: Binding<[Event]>) {
-        _events = events
-        calendar = KVKCalendarView(frame: frame, date: selectDate, style: style)
-    }
-    
-    // MARK: Calendar DataSource and Delegate
-    class Coordinator: NSObject, CalendarDataSource, CalendarDelegate {
-        private let view: CalendarViewDisplayable
-        
-        var events: [Event] = [] {
-            didSet {
-                view.events = events
-                view.calendar.reloadData()
-            }
-        }
-        
-        init(_ view: CalendarViewDisplayable) {
-            self.view = view
-            super.init()
-        }
-        
-        func eventsForCalendar(systemEvents: [EKEvent]) -> [Event] {
-            events
-        }
-    }
+    func updateUIViewController(_ uiViewController: UIViewControllerType, context: Context) {}
 }
-```
-
-Create a new `SwiftUI` file and add `CalendarViewDisplayable` to `body`.
-
-```swift
-import SwiftUI
 
 struct CalendarContentView: View {
-    @State var events: [Event] = []
-
     var body: some View {
         NavigationStack {
-            CalendarViewDisplayable(events: $events)
+            KVKCalendarWrapper()
         }
     }
 }
