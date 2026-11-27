@@ -123,6 +123,8 @@ public struct HeaderScrollStyle {
     public var titleDateAlignment: NSTextAlignment = .left
     public var titleDateFont: UIFont = .boldSystemFont(ofSize: 20)
     public var isAnimateTitleDate: Bool = false
+    /// shown after the title, e.g. a chevron hinting that tapping the title opens a date picker; tinted with `titleDateColor`
+    public var titleDateAccessoryImage: UIImage?
     public var colorNameEmptyDay: UIColor = gainsboro
     public var showDatesForOtherMonths: Bool = true
     public var isAnimateSelection: Bool = true
@@ -979,6 +981,7 @@ extension HeaderScrollStyle: Equatable {
         && compare(\.titleDateAlignment)
         && compare(\.titleDateFont)
         && compare(\.isAnimateTitleDate)
+        && compare(\.titleDateAccessoryImage)
         && compare(\.colorNameEmptyDay)
         && compare(\.showDatesForOtherMonths)
         && compare(\.isAnimateSelection)
