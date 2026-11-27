@@ -338,6 +338,14 @@ extension KVKCalendarView: DisplayDelegate {
         delegate?.didAddNewEvent(event, date)
     }
     
+    public func didTapHeaderTitle(_ date: Date, type: CalendarType) {
+        delegate?.didTapHeaderTitle(date, type: type)
+    }
+    
+    public func didSelectAllDayDates(_ dates: [Date]) {
+        delegate?.didSelectAllDayDates(dates)
+    }
+    
     public func didChangeEvent(_ event: Event, start: Date?, end: Date?) {
         delegate?.didChangeEvent(event, start: start, end: end)
     }
@@ -397,6 +405,7 @@ extension KVKCalendarView {
     
     public func updateStyle(_ style: Style) {
         let updateDaysInWeek = self.style.week.daysInOneWeek != style.week.daysInOneWeek
+            || self.style.week.hidesWeekend != style.week.hidesWeekend
         self.style = style.adaptiveStyle
         
         if updateDaysInWeek {

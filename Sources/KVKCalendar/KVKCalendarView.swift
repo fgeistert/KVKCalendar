@@ -140,7 +140,8 @@ public final class KVKCalendarView: UIView {
         self.weekData = WeekData(
             data: calendarData,
             startDay: adaptiveStyle.startWeekDay,
-            maxDays: adaptiveStyle.week.maxDays
+            maxDays: adaptiveStyle.week.maxDays,
+            hidesWeekend: adaptiveStyle.week.hidesWeekend
         )
         self.weekView = WeekView(
             parameters: .init(

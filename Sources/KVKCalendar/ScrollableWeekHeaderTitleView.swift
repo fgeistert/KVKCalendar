@@ -25,6 +25,7 @@ final class ScrollableWeekHeaderTitleView: UIView {
         didSet {
             if let dt = date, let item = style {
                 titleLabel.text = dt.titleForLocale(item.locale, formatter: item.headerScroll.titleFormatter)
+                accessibilityLabel = titleLabel.text
                 if let oldDate = oldValue {
                     animateTitleIfNeeded(isPreviousDate: dt < oldDate)
                 }

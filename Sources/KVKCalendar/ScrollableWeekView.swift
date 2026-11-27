@@ -15,6 +15,7 @@ final class ScrollableWeekView: UIView {
     var didSelectDate: ((Date?, CalendarType) -> Void)?
     var didChangeDay: ((TimelinePageView.SwitchPageType) -> Void)?
     var didUpdateStyle: ((CalendarType) -> Void)?
+    var didTapTitle: ((Date) -> Void)?
     
     struct Parameters {
         var frame: CGRect = .zero
@@ -349,6 +350,10 @@ extension ScrollableWeekView: CalendarSettingProtocol {
         NSLayoutConstraint.activate([left, right, bottom, height])
     }
     
+    @objc private func tapTitle() {
+        didTapTitle?(date)
+    }
+    
     @MainActor
     private func addTitleHeaderIfNeeded(frame: CGRect) {
         titleView?.removeFromSuperview()
@@ -368,6 +373,9 @@ extension ScrollableWeekView: CalendarSettingProtocol {
         titleView?.style = style
         titleView?.date = date
         if let view = titleView {
+            view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapTitle)))
+            view.isAccessibilityElement = true
+            view.accessibilityTraits = .button
             addSubview(view)
         }
     }
@@ -487,7 +495,8 @@ extension ScrollableWeekView: UICollectionViewDelegate, UICollectionViewDelegate
     func collectionView(_ collectionView: UICollectionView,
                         layout collectionViewLayout: UICollectionViewLayout,
                         sizeForItemAt indexPath: IndexPath) -> CGSize {
-        let width = collectionView.bounds.width / CGFloat(maxDays)
+        let days = type == .week && style.week.hidesWeekend && maxDays == 7 ? 5 : maxDays
+        let width = collectionView.bounds.width / CGFloat(days)
         return CGSize(width: width, height: collectionView.bounds.height)
     }
 }

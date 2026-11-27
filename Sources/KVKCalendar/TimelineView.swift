@@ -495,7 +495,8 @@ public final class TimelineView: UIView, EventDateProtocol, CalendarTimer {
             }
         }
         
-        if let maxAllDayEvents = allDayEvents.max(by: { $0.events.count < $1.events.count })?.events.count,
+        if let maxEventsForDate = allDayEvents.max(by: { $0.events.count < $1.events.count })?.events.count,
+           case let maxAllDayEvents = style.allDay.isAlwaysShown ? max(maxEventsForDate, 1) : maxEventsForDate,
            let allDayView = createAllDayEvents(events: allDayEvents, maxEvents: maxAllDayEvents) {
             let offsetY: CGFloat
             

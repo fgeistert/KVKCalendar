@@ -32,6 +32,7 @@ protocol TimelineDelegate: AnyObject {
     func didAddNewEvent(_ event: Event, minute: Int, hour: Int, point: CGPoint)
     func didResizeEvent(_ event: Event, startTime: ResizeTime, endTime: ResizeTime)
     func dequeueTimeLabel(_ label: TimelineLabel) -> (current: TimelineLabel, others: [UILabel])?
+    func didSelectAllDayDates(_ dates: [Date])
 }
 
 extension TimelineDelegate {

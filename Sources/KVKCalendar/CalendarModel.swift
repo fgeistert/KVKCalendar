@@ -570,6 +570,12 @@ public protocol CalendarDelegate: AnyObject {
     
     /// get current displaying header date
     func didDisplayHeaderTitle(_ date: Date, style: Style, type: CalendarType)
+    
+    /// the header's title (the date above the days) was tapped
+    func didTapHeaderTitle(_ date: Date, type: CalendarType)
+    
+    /// days selected in the all-day row (`AllDayStyle.isEnabledSelectDays`), from the first to the last
+    func didSelectAllDayDates(_ dates: [Date])
 }
 
 public extension CalendarDelegate {
@@ -594,6 +600,10 @@ public extension CalendarDelegate {
     func willAddNewEvent(_ event: Event, _ date: Date?) -> Event? { event }
 
     func didAddNewEvent(_ event: Event, _ date: Date?) {}
+    
+    func didTapHeaderTitle(_ date: Date, type: CalendarType) {}
+    
+    func didSelectAllDayDates(_ dates: [Date]) {}
     
     func didDisplayEvents(_ events: [Event], dates: [Date?]) {}
     

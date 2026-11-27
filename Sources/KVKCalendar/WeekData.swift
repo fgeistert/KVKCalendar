@@ -16,9 +16,9 @@ final class WeekData: EventDateProtocol, ScrollableWeekProtocol {
     var recurringEvents: [Event] = []
     var daysBySection: [[Day]] = []
     
-    init(data: CalendarData, startDay: StartDayType, maxDays: Int) {
+    init(data: CalendarData, startDay: StartDayType, maxDays: Int, hidesWeekend: Bool = false) {
         self.date = data.date
-        reloadData(data, startDay: startDay, maxDays: maxDays)
+        reloadData(data, startDay: startDay, maxDays: maxDays, hidesWeekend: hidesWeekend)
     }
     
     func filterEvents(_ events: [Event], dates: [Date]) -> [Event] {
@@ -31,9 +31,18 @@ final class WeekData: EventDateProtocol, ScrollableWeekProtocol {
         }
     }
     
-    func reloadData(_ data: CalendarData, startDay: StartDayType, maxDays: Int) {
+    func reloadData(_ data: CalendarData, startDay: StartDayType, maxDays: Int, hidesWeekend: Bool = false) {
         days = getDates(data: data, startDay: startDay, maxDays: maxDays)
         daysBySection = prepareDays(days, maxDayInWeek: maxDays)
+        // whole weeks without their Saturday and Sunday, so a week still pages by 7 days
+        if hidesWeekend && maxDays == 7 {
+            daysBySection = daysBySection.map { $0.filter { !Self.isWeekend($0) } }
+            days = daysBySection.flatMap { $0 }
+        }
+    }
+    
+    static func isWeekend(_ day: Day) -> Bool {
+        day.type == .saturday || day.type == .sunday || day.date?.isWeekend == true
     }
     
     private func getDates(data: CalendarData, startDay: StartDayType, maxDays: Int) -> [Day] {

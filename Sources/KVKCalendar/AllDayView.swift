@@ -51,6 +51,7 @@ final class AllDayView: UIView {
         scrollView.tag = 123
         scrollView.kvkDisableScrollEdgeEffects()
         setUI()
+        addSelectDaysGestures()
     }
     
     required init?(coder: NSCoder) {
@@ -221,6 +222,98 @@ final class AllDayView: UIView {
         return spans
     }
     
+    // MARK: - Selecting days
+    
+    /// the columns where a hold began and where the finger is
+    private var selection: (anchor: Int, current: Int)?
+    private var selectionView: UIView?
+    
+    private func addSelectDaysGestures() {
+        guard params.style.allDay.isEnabledSelectDays else { return }
+        
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectDayTap))
+        tap.delegate = self
+        scrollView.addGestureRecognizer(tap)
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectDaysHold))
+        hold.minimumPressDuration = 0.3
+        hold.delegate = self
+        scrollView.addGestureRecognizer(hold)
+    }
+    
+    @objc private func handleSelectDayTap(gesture: UITapGestureRecognizer) {
+        guard let column = column(atX: gesture.location(in: scrollView).x) else { return }
+        params.delegate?.didSelectAllDayDates(dates(from: column, to: column))
+    }
+    
+    @objc private func handleSelectDaysHold(gesture: UILongPressGestureRecognizer) {
+        let x = gesture.location(in: scrollView).x
+        switch gesture.state {
+        case .began:
+            guard let column = column(atX: x) else {
+                gesture.isEnabled = false
+                gesture.isEnabled = true
+                return
+            }
+            selection = (column, column)
+            let view = UIView()
+            view.backgroundColor = params.style.allDay.selectionColor
+            view.layer.cornerRadius = params.style.allDay.eventCornersRadius.width
+            view.isUserInteractionEnabled = false
+            scrollView.insertSubview(view, at: 0)
+            selectionView = view
+            layoutSelection()
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .changed:
+            guard let column = column(atX: x), let current = selection, column != current.current else { return }
+            selection = (current.anchor, column)
+            layoutSelection()
+            UISelectionFeedbackGenerator().selectionChanged()
+        case .ended:
+            guard let selection else { return }
+            self.selection = nil
+            removeSelectionView()
+            params.delegate?.didSelectAllDayDates(dates(from: min(selection.anchor, selection.current),
+                                                        to: max(selection.anchor, selection.current)))
+        default:
+            selection = nil
+            removeSelectionView()
+        }
+    }
+    
+    private func layoutSelection() {
+        guard let selection, let view = selectionView else { return }
+        let first = params.prepareEvents[min(selection.anchor, selection.current)]
+        let last = params.prepareEvents[max(selection.anchor, selection.current)]
+        let x = first.xOffset
+        view.frame = CGRect(x: x + 1, y: 1,
+                            width: last.xOffset + last.width - x - params.style.allDay.offsetWidth,
+                            height: max(scrollView.bounds.height - 2, params.style.allDay.height - params.style.allDay.offsetHeight))
+    }
+    
+    private func removeSelectionView() {
+        guard let view = selectionView else { return }
+        selectionView = nil
+        UIView.animate(withDuration: 0.2, animations: {
+            view.alpha = 0
+        }, completion: { _ in
+            view.removeFromSuperview()
+        })
+    }
+    
+    /// the day column at `x` in the scroll view, the first and last taking what's left and right of them
+    private func column(atX x: CGFloat) -> Int? {
+        let columns = params.prepareEvents
+        guard !columns.isEmpty else { return nil }
+        if let index = columns.firstIndex(where: { x >= $0.xOffset && x < $0.xOffset + $0.width }) {
+            return index
+        }
+        return x < (columns.first?.xOffset ?? 0) ? 0 : columns.count - 1
+    }
+    
+    private func dates(from start: Int, to end: Int) -> [Date] {
+        (start...end).compactMap { params.prepareEvents[$0].date.map { params.style.calendar.startOfDay(for: $0) } }
+    }
+    
     private func createEventView(event: Event, frame: CGRect) -> UIView {
         if let customView = dataSource?.dequeueAllDayViewEvent(event, date: event.start, frame: frame) {
             return customView
@@ -238,6 +331,15 @@ final class AllDayView: UIView {
         line.isHidden = !params.style.week.showVerticalDayDivider
         return line
     }
+}
+
+extension AllDayView: UIGestureRecognizerDelegate {
+    
+    /// only on the row itself, not on its events
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        touch.view === scrollView
+    }
+    
 }
 
 extension AllDayView: AllDayEventDelegate {

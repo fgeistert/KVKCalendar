@@ -145,6 +145,10 @@ extension DayView: TimelineDelegate {
         return delegate?.willAddNewEvent(event, date)
     }
     
+    func didSelectAllDayDates(_ dates: [Date]) {
+        delegate?.didSelectAllDayDates(dates)
+    }
+    
     func didAddNewEvent(_ event: Event, minute: Int, hour: Int, point: CGPoint) {
         var components = DateComponents()
         components.year = parameters.data.date.kvkYear
@@ -381,6 +385,9 @@ extension DayView: CalendarSettingProtocol {
                 self.delegate?.didSelectDates([item], type: type, frame: nil)
                 self.delegate?.didDisplayHeaderTitle(item, style: self.style, type: type)
             }
+        }
+        view.didTapTitle = { [weak self] date in
+            self?.delegate?.didTapHeaderTitle(date, type: .day)
         }
         view.didTrackScrollOffset = { [weak self] (offset, stop) in
             self?.timelinePage.timelineView?.moveEvents(offset: offset, stop: stop)

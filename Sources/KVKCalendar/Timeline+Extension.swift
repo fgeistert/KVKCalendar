@@ -308,7 +308,8 @@ extension TimelineView {
     
     @MainActor
     func createAllDayEvents(events: [AllDayView.PrepareEvents], maxEvents: Int) -> AllDayView? {
-        guard !events.allSatisfy({ $0.events.isEmpty }) else { return nil }
+        guard style.allDay.isAlwaysShown || !events.allSatisfy({ $0.events.isEmpty }) else { return nil }
+        let maxEvents = style.allDay.isAlwaysShown ? max(maxEvents, 1) : maxEvents
         
         var allDayHeight = style.allDay.height
         

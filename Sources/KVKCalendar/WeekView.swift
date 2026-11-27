@@ -94,7 +94,7 @@ final class WeekView: UIView {
     }
     
     func reloadDays(data: CalendarData, style: Style) {
-        parameters.data.reloadData(data, startDay: style.startWeekDay, maxDays: style.week.maxDays)
+        parameters.data.reloadData(data, startDay: style.startWeekDay, maxDays: style.week.maxDays, hidesWeekend: style.week.hidesWeekend)
     }
     
     func reloadVisibleDates() {
@@ -309,6 +309,9 @@ extension WeekView: CalendarSettingProtocol {
                 self.delegate?.didDisplayHeaderTitle(item, style: self.style, type: type)
             }
         }
+        view.didTapTitle = { [weak self] date in
+            self?.delegate?.didTapHeaderTitle(date, type: .week)
+        }
         view.didTrackScrollOffset = { [weak self] (offset, stop) in
             self?.timelinePage.timelineView?.moveEvents(offset: offset, stop: stop)
         }
@@ -392,6 +395,10 @@ extension WeekView: TimelineDelegate {
         return delegate?.willAddNewEvent(event, newDate)
     }
 
+    func didSelectAllDayDates(_ dates: [Date]) {
+        delegate?.didSelectAllDayDates(dates)
+    }
+    
     func didAddNewEvent(_ event: Event, minute: Int, hour: Int, point: CGPoint) {
         var components = DateComponents()
         components.year = event.start.kvkYear

@@ -477,6 +477,8 @@ public struct WeekStyle {
     public var selectCalendarType: CalendarType = .day
     public var showVerticalDayDivider: Bool = true
     public var daysInOneWeek: UInt = 7
+    /// `true`: the week view shows Monday to Friday of each week (with 7 `daysInOneWeek`)
+    public var hidesWeekend: Bool = false
     public var viewMode: TimelineStyle.ViewMode = .default
     
     var maxDays: Int {
@@ -619,6 +621,13 @@ public struct AllDayStyle {
     public var isHiddenStubEvent: Bool = true
     /// `true`: in the week view, an event on consecutive days shows as one bar across them
     public var isSpanningDays: Bool = false
+    /// `true`: the row shows without events too, e.g. to select days in it
+    public var isAlwaysShown: Bool = false
+    /// `true`: tapping an empty spot in the row, or holding and dragging across it, selects days
+    /// (`CalendarDelegate.didSelectAllDayDates`)
+    public var isEnabledSelectDays: Bool = false
+    /// the selection's color while dragging
+    public var selectionColor: UIColor = .systemBlue.withAlphaComponent(0.3)
 
     @available(swift, deprecated: 0.5.0)
     public enum AxisMode: Int {
@@ -999,6 +1008,7 @@ extension WeekStyle: Equatable {
         && compare(\.selectCalendarType)
         && compare(\.showVerticalDayDivider)
         && compare(\.daysInOneWeek)
+        && compare(\.hidesWeekend)
         && compare(\.maxDays)
     }
     
@@ -1027,6 +1037,9 @@ extension AllDayStyle: Equatable {
         && compare(\.eventCornersRadius)
         && compare(\.isHiddenStubEvent)
         && compare(\.isSpanningDays)
+        && compare(\.isAlwaysShown)
+        && compare(\.isEnabledSelectDays)
+        && compare(\.selectionColor)
     }
     
 }
